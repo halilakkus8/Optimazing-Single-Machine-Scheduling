@@ -1,0 +1,299 @@
+import numpy as np
+import matplotlib.pyplot as plt
+def calculate_tardiness(sequence, processing_times, due_dates):
+ current_time = 0
+ total_tardiness = 0
+ for job in sequence:
+ current_time += processing_times[job]
+ tardiness = max(0, current_time - due_dates[job])
+ total_tardiness += tardiness
+ return total_tardiness
+def get_neighbors(sequence):
+ neighbors = []
+ moves = []
+ n = len(sequence)
+ for i in range(n):
+ for j in range(i + 1, n):
+ neighbor = sequence.copy()
+ neighbor[i], neighbor[j] = neighbor[j], neighbor[i]
+ neighbors.append(neighbor)
+ moves.append((neighbor[i], neighbor[j]))
+ return neighbors, moves
+def tabu_search(processing_times, due_dates, num_iterations=150,
+tabu_tenure=7):
+ n_jobs = len(processing_times)
+ current_seq = list(range(n_jobs))
+ current_cost = calculate_tardiness(current_seq, processing_times,
+due_dates)
+
+ best_seq = current_seq.copy()
+ best_cost = current_cost
+
+ tabu_list = {}
+ history = [best_cost]
+
+ for iteration in range(num_iterations):
+ neighbors, moves = get_neighbors(current_seq)
+ best_neighbor_seq = None
+ best_neighbor_cost = float('inf')
+ best_move = None
+
+ for neighbor, move in zip(neighbors, moves):
+ cost = calculate_tardiness(neighbor, processing_times, due_dates)
+ if move in tabu_list and tabu_list[move] > iteration:
+ if cost < best_cost:
+ if cost < best_neighbor_cost:
+ best_neighbor_seq = neighbor
+ best_neighbor_cost = cost
+ best_move = move
+ else:
+ if cost < best_neighbor_cost:
+ best_neighbor_seq = neighbor
+ best_neighbor_cost = cost
+ best_move = move
+
+ if best_neighbor_seq is None:
+ break
+
+ current_seq = best_neighbor_seq
+ current_cost = best_neighbor_cost
+
+ if best_move:
+ tabu_list[best_move] = iteration + tabu_tenure
+
+ if current_cost < best_cost:
+ best_seq = current_seq.copy()
+ best_cost = current_cost
+
+ history.append(best_cost)
+
+ return best_seq, best_cost, history
+if _name_ == "_main_":
+ # Standard 100 Jobs configuration for your report
+ total_jobs_count = 100
+ np.random.seed(42)
+ processing_times = np.random.randint(5, 25,
+size=total_jobs_count).tolist()
+ due_dates = np.random.randint(100, 1200, size=total_jobs_count).tolist()
+
+ print("\n" + "="*60)
+ print(f"Optimizing Single Machine Scheduling via Tabu Search
+({total_jobs_count} Jobs)")
+ print("="*60)
+
+ best_sequence, min_tardiness, progress = tabu_search(processing_times,
+due_dates, num_iterations=150)
+
+ print("\n>>> TABU SEARCH OPTIMIZATION SUCCESSFUL <<<")
+ print("-" * 60)
+ print("Initial Cost (Total Tardiness) :", progress[0], "Hours")
+ print("Optimized Cost (Minimum Tardiness) :", min_tardiness, "Hours")
+ print("Best Job Sequence Found (First 10) :", best_sequence[:10], "...
+[Truncated]")
+ print("="*60 + "\n")
+
+ # Secure Plotting Setup
+ plt.figure(figsize=(8, 5))
+ plt.plot(progress, color='purple', linewidth=2, label="Total Tardiness
+Path")
+ plt.title("Tabu Search Convergence Profile (100 Jobs)", fontsize=11,
+fontweight='bold')
+ plt.xlabel("Iteration Step", fontsize=10)
+ plt.ylabel("Objective Value (Total Tardiness in Hours)", fontsize=10)
+ plt.grid(True, linestyle='--', alpha=0.6)
+ plt.legend()
+
+ plt.savefig("tabu_optimization_chart.png")
+ plt.show()
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+
+def calculate_complex_tardiness_details(sequence, processing_times, release_dates, setup_times, due_dates):
+    """Calculates Total Tardiness and returns step-by-step timeline details for Gantt charting."""
+    current_time = 0
+    total_tardiness = 0
+    previous_job = None
+    timeline_details = []
+    
+    for job in sequence:
+        start_wait = current_time
+        # 1. Idle time if machine waits for job arrival
+        if current_time < release_dates[job]:
+            current_time = release_dates[job]
+        end_wait = current_time
+        
+        # 2. Setup time dynamic
+        setup = 0
+        if previous_job is not None:
+            setup = setup_times[previous_job][job]
+        
+        start_job = current_time + setup
+        current_time = start_job + processing_times[job]
+        end_job = current_time
+        
+        tardiness = max(0, current_time - due_dates[job])
+        total_tardiness += tardiness
+        
+        timeline_details.append({
+            'job': job,
+            'idle_start': start_wait,
+            'idle_end': end_wait,
+            'setup_time': setup,
+            'job_start': start_job,
+            'job_end': end_job,
+            'due_date': due_dates[job],
+            'tardiness': tardiness
+        })
+        previous_job = job
+        
+    return total_tardiness, timeline_details
+
+def calculate_complex_tardiness(sequence, processing_times, release_dates, setup_times, due_dates):
+    cost, _ = calculate_complex_tardiness_details(sequence, processing_times, release_dates, setup_times, due_dates)
+    return cost
+
+def get_tabu_neighborhood(sequence):
+    neighbors = []
+    moves = []
+    n = len(sequence)
+    for i in range(n):
+        for j in range(i + 1, n):
+            neighbor = sequence.copy()
+            neighbor[i], neighbor[j] = neighbor[j], neighbor[i]
+            neighbors.append(neighbor)
+            moves.append((neighbor[i], neighbor[j]))
+    return neighbors, moves
+
+def advanced_tabu_search(processing_times, release_dates, setup_times, due_dates, num_iterations=120, tabu_tenure=8):
+    num_jobs = len(processing_times)
+    current_seq = sorted(list(range(num_jobs)), key=lambda x: release_dates[x])
+    current_cost = calculate_complex_tardiness(current_seq, processing_times, release_dates, setup_times, due_dates)
+    
+    best_seq = current_seq.copy()
+    best_cost = current_cost
+    
+    tabu_list = {} 
+    history = [best_cost]
+    
+    for iteration in range(num_iterations):
+        neighbors, moves = get_tabu_neighborhood(current_seq)
+        best_neighbor_seq = None
+        best_neighbor_cost = float('inf')
+        best_move = None
+        
+        for neighbor, move in zip(neighbors, moves):
+            cost = calculate_complex_tardiness(neighbor, processing_times, release_dates, setup_times, due_dates)
+            if move in tabu_list and tabu_list[move] > iteration:
+                if cost < best_cost:
+                    if cost < best_neighbor_cost:
+                        best_neighbor_seq = neighbor
+                        best_neighbor_cost = cost
+                        best_move = move
+            else:
+                if cost < best_neighbor_cost:
+                    best_neighbor_seq = neighbor
+                    best_neighbor_cost = cost
+                    best_move = move
+        
+        if best_neighbor_seq is None:
+            break
+            
+        current_seq = best_neighbor_seq
+        current_cost = best_neighbor_cost
+        if best_move:
+            tabu_list[best_move] = iteration + tabu_tenure
+        if current_cost < best_cost:
+            best_seq = current_seq.copy()
+            best_cost = current_cost
+        history.append(best_cost)
+        
+    return best_seq, best_cost, history
+
+def plot_gantt_chart(timeline_details, limit=7):
+    """Generates an academic high-quality Gantt Chart for the optimized single machine timeline."""
+    fig, ax = plt.subplots(figsize=(10, 4))
+    ax.set_title(f"Optimal Single Machine Gantt Chart (First {limit} Scheduled Jobs Layout)\nShowing Dynamic Setup Times and Machine Idle Intervals", fontsize=11, fontweight='bold', color='#1b365d')
+    
+    # Selecting the first subset of jobs for clean report visualization
+    subset = timeline_details[:limit]
+    
+    for idx, item in enumerate(subset):
+        # 1. Plot Idle Time (if exists)
+        if item['idle_end'] > item['idle_start']:
+            ax.broken_barh([(item['idle_start'], item['idle_end'] - item['idle_start'])], (10, 9), facecolors='#d9d9d9', edgecolor='gray', hatch='//')
+            
+        # 2. Plot Setup Time (if exists)
+        if item['setup_time'] > 0:
+            setup_start = item['job_start'] - item['setup_time']
+            ax.broken_barh([(setup_start, item['setup_time'])], (10, 9), facecolors='#e74c3c', edgecolor='black')
+            
+        # 3. Plot Active Job Processing Time
+        ax.broken_barh([(item['job_start'], item['job_end'] - item['job_start'])], (10, 9), facecolors='#2ecc71', edgecolor='black')
+        
+        # Add text label for Job ID
+        mid_job = item['job_start'] + (item['job_end'] - item['job_start'])/2
+        ax.text(mid_job, 14, f"J{item['job']}", ha='center', va='center', color='black', fontweight='bold', fontsize=9)
+        
+        # Plot Due Date Marker Line
+        ax.axvline(x=item['due_date'], color='red', linestyle='--', alpha=0.7, linewidth=1.2)
+        ax.text(item['due_date'], 21, f"d{item['job']}", color='red', ha='center', fontsize=8, fontitalic=True)
+
+    ax.set_ylim(5, 25)
+    ax.set_xlabel("Operational Timeline Scale (Hours)", fontsize=10)
+    ax.get_yaxis().set_visible(False)
+    ax.grid(True, axis='x', linestyle=':', alpha=0.6)
+    
+    # Custom Legend
+    idle_patch = mpatches.Patch(facecolor='#d9d9d9', edgecolor='gray', hatch='//', label='Machine Idle / Waiting Time')
+    setup_patch = mpatches.Patch(facecolor='#e74c3c', edgecolor='black', label='Sequence-Dependent Setup Time ($s_{ij}$)')
+    job_patch = mpatches.Patch(facecolor='#2ecc71', edgecolor='black', label='Active Job Processing Duration ($p_i$)')
+    due_line = mpatches.Patch(color='red', label='Customer Contractual Due Date ($d_i$)')
+    
+    ax.legend(handles=[job_patch, setup_patch, idle_patch, due_line], loc='lower center', bbox_to_anchor=(0.5, -0.35), ncol=2, fontsize=9)
+    plt.tight_layout()
+    plt.savefig("optimized_gantt_chart.png")
+    plt.show()
+
+if _name_ == "_main_":
+    num_jobs = 100
+    np.random.seed(15)
+    
+    processing_times = np.random.randint(5, 25, size=num_jobs).tolist()
+    release_dates = np.random.randint(0, 300, size=num_jobs).tolist()
+    due_dates = np.random.randint(200, 1500, size=num_jobs).tolist()
+    setup_times = np.random.randint(3, 15, size=(num_jobs, num_jobs)).tolist()
+    
+    print("\n" + "="*75)
+    print(f"ADVANCED INDUSTRIAL SCHEDULING: 1 | r_i, s_ij | Sum T_i")
+    print("Environment: Single Machine with Release Dates & Sequence-Dependent Setup")
+    print("="*75)
+    
+    best_sequence, min_tardiness, progress = advanced_tabu_search(
+        processing_times, release_dates, setup_times, due_dates, num_iterations=120
+    )
+    
+    _, final_timeline_details = calculate_complex_tardiness_details(
+        best_sequence, processing_times, release_dates, setup_times, due_dates
+    )
+    
+    print("\n>>> HIGH-COMPLEXITY TABU SEARCH CONVERGENCE SUCCESSFUL <<<")
+    print("-" * 75)
+    print("Initial Sequence Total Tardiness   :", int(progress[0]), "Hours")
+    print("Optimized Sequence Total Tardiness :", int(min_tardiness), "Hours")
+    print("="*75 + "\n")
+    
+    # 1. Save and Show Convergence Path Graph
+    plt.figure(figsize=(7, 4.5))
+    plt.plot(progress, color='#4A154B', linewidth=2.5)
+    plt.title("Advanced Tabu Search Convergence Profile\nSingle Machine with $r_i$ and Sequence-Dependent Setup ($s_{ij}$)", fontsize=10, fontweight='bold')
+    plt.xlabel("Iteration Step")
+    plt.ylabel("Total Tardiness (Hours)")
+    plt.grid(True, linestyle='--')
+    plt.savefig("complex_single_machine_chart.png")
+    plt.show()
+    
+    # 2. Trigger the automated Gantt Layout Display
+    plot_gantt_chart(final_timeline_details, limit=7)
